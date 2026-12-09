@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { createGroup } from '@/lib/store';
+import { createGroup, storageError } from '@/lib/store';
 import { hashPassword, setCookie } from '@/lib/auth';
 import { locationFrom } from '@/lib/geo';
 
@@ -11,6 +11,7 @@ const slugify = (s) =>
 
 // Anyone can create a group. The creator becomes its organizer.
 export async function POST(req) {
+  if (storageError) return json({ error: storageError }, 503);
   const body = await req.json().catch(() => ({}));
   const name = String(body.name || '').trim().slice(0, 80);
   const password = String(body.password || '');
