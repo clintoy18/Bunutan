@@ -1,0 +1,67 @@
+import { getGroup, updateGroup } from '@/lib/store';
+import { verifyPassword, setCookie, getCookie, clearCookie } from '@/lib/auth';
+import { candidatesFor, pick } from '@/lib/draw';
+
+export const dynamic = 'force-dynamic';
+const json = (data, status = 200) => Response.json(data, { status });
+
+// Cookie value is "slug:memberId" and signed, so a login only works in its own group.
+const memberCookie = (slug) => `m_${slug}`;
+async function currentMemberId(slug) {
+  const v = await getCookie(memberCookie(slug));
+  return v?.startsWith(slug + ':') ? v.slice(slug.length + 1) : null;
+}
+
+export async function GET(_req, { params }) {
+  const { slug } = await params;
+  const group = await getGroup(slug);
+  if (!group) return json({ error: 'Group not found.' }, 404);
+
+  const id = await currentMemberId(slug);
+  const me = group.members.find((m) => m.id === id);
+  if (!me) {
+    return json({ group: group.name, names: group.members.map((m) => m.name).sort((a, b) => a.localeCompare(b)) });
+  }
+  const receiver = group.members.find((m) => m.id === me.receiverId);
+  return json({
+    group: group.name,
+    me: me.name,
+    receiver: receiver?.name ?? null,
+    pickedAt: me.pickedAt ?? null,
+    cardsLeft: receiver ? 0 : candidatesFor(group, me.id).length,
+  });
+}
+
+export async function POST(req, { params }) {
+  const { slug } = await params;
+  const body = await req.json().catch(() => ({}));
+
+  if (body.action === 'login') {
+    const group = await getGroup(slug);
+    if (!group) return json({ error: 'Group not found.' }, 404);
+    const m = group.members.find((x) => x.name.toLowerCase() === String(body.name || '').toLowerCase());
+    if (!m || !verifyPassword(String(body.password || ''), m.passHash)) {
+      return json({ error: 'Wrong name or password.' }, 401);
+    }
+    await setCookie(memberCookie(slug), `${slug}:${m.id}`);
+    return json({ ok: true });
+  }
+
+  if (body.action === 'logout') {
+    await clearCookie(memberCookie(slug));
+    return json({ ok: true });
+  }
+
+  if (body.action === 'pick') {
+    const id = await currentMemberId(slug);
+    if (!id) return json({ error: 'Please log in again.' }, 401);
+    try {
+      const receiver = await updateGroup(slug, (group) => pick(group, id));
+      return json({ receiver });
+    } catch (e) {
+      return json({ error: e.message }, 400);
+    }
+  }
+
+  return json({ error: 'Unknown action.' }, 400);
+}
