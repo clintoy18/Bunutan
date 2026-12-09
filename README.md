@@ -1,4 +1,6 @@
-# Manito / Manita
+# Bunutan 🎁
+
+A simple Manito / Manita (Secret Santa) app.
 
 A simple Secret Santa app. Anyone can create a group, add members and share one link.
 Each member logs in, opens one card and sees their manito/manita. The pick is saved,

@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import Parol from '@/components/Parol';
+
+const PER_LINE = 5;
 
 export default function MemberPage() {
   const { slug } = useParams();
@@ -26,6 +29,7 @@ export default function MemberPage() {
 
   async function login(e) {
     e.preventDefault();
+    if (!name) return setError('Choose your name first.');
     const out = await post({ action: 'login', name, password });
     if (!out.error) { setPassword(''); load(); }
   }
@@ -37,72 +41,95 @@ export default function MemberPage() {
 
   async function logout() {
     await post({ action: 'logout' });
-    setJustPicked(false); load();
+    setJustPicked(false); setName(''); load();
   }
 
   if (!data) return <p className="muted">Loading…</p>;
-  if (data.error && !data.group) return <><h1>Group not found</h1><p className="sub">Check the link you were given.</p></>;
+  if (!data.group) {
+    return <><h1>Group not found</h1><p className="lead">Check the link your organizer sent you.</p></>;
+  }
 
-  // Not logged in
+  // ---- Logged out ----
   if (!data.me) {
     return (
       <>
-        <h1>🎁 {data.group}</h1>
-        <p className="sub">Log in with the password your organizer gave you.</p>
+        <h1>{data.group}</h1>
+        <p className="lead">Choose your name and enter the password your organizer gave you.</p>
         {data.names.length === 0 ? (
-          <div className="msg">No members yet. Ask your organizer to add you.</div>
+          <div className="notice">Nobody has been added yet. Ask your organizer to add you.</div>
         ) : (
-          <form onSubmit={login}>
-            <label>Your name</label>
-            <select value={name} onChange={(e) => setName(e.target.value)} required>
-              <option value="">Choose your name…</option>
-              {data.names.map((n) => <option key={n}>{n}</option>)}
-            </select>
-            <label>Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            {error && <div className="msg err">{error}</div>}
-            <button disabled={busy}>Log in</button>
+          <form className="sheet" onSubmit={login}>
+            <div className="field">
+              <label id="names-label">Your name</label>
+              <div className="chips" role="group" aria-labelledby="names-label">
+                {data.names.map((n) => (
+                  <button type="button" key={n} className="chip" aria-pressed={name === n} onClick={() => setName(n)}>{n}</button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="pw">Password</label>
+              <input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            </div>
+            {error && <div className="notice error" role="alert">{error}</div>}
+            <button className="btn block" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
           </form>
         )}
       </>
     );
   }
 
+  // ---- Already picked ----
+  if (data.receiver) {
+    return (
+      <>
+        <div className="row">
+          <p className="muted" style={{ margin: 0 }}>{data.group}</p>
+          <button className="textlink" onClick={logout}>Log out</button>
+        </div>
+        <h1 className="center" style={{ marginTop: 24 }}>{justPicked ? 'You got…' : 'Your manito / manita'}</h1>
+        <div className={`reveal ${justPicked ? 'animate' : ''}`}>
+          <div className="reveal-inner">
+            <div className="face back"><Parol /></div>
+            <div className="face front">
+              <span className="to">To</span>
+              <span className="name">{data.receiver}</span>
+              <span className="from">From {data.me}</span>
+            </div>
+          </div>
+        </div>
+        <p className="muted center" style={{ marginTop: 28 }}>
+          Keep it secret. You can come back anytime to see it again.
+        </p>
+      </>
+    );
+  }
+
+  // ---- Pick a tag ----
+  const count = Math.max(data.cardsLeft, 1);
+  const lines = [];
+  for (let i = 0; i < count; i += PER_LINE) lines.push(Array.from({ length: Math.min(PER_LINE, count - i) }, (_, j) => i + j));
+
   return (
     <>
       <div className="row">
-        <h1>Hi, {data.me}! 👋</h1>
-        <button className="link" onClick={logout}>Log out</button>
+        <p className="muted" style={{ margin: 0 }}>{data.group}</p>
+        <button className="textlink" onClick={logout}>Log out</button>
       </div>
-      <p className="sub">{data.group}</p>
-      {error && <div className="msg err">{error}</div>}
-
-      {data.receiver ? (
-        <>
-          <p style={{ textAlign: 'center' }}>{justPicked ? 'Here is who you got…' : 'You already picked. This is yours to keep secret 🤫'}</p>
-          <div className={`reveal ${justPicked ? 'animate' : ''}`}>
-            <div className="inner">
-              <div className="face back" />
-              <div className="face front">
-                <div className="muted">Your manito / manita is</div>
-                <div className="who">{data.receiver}</div>
-              </div>
-            </div>
-          </div>
-          <p className="muted" style={{ textAlign: 'center', marginTop: 16 }}>
-            Picked on {new Date(data.pickedAt).toLocaleString()}
-          </p>
-        </>
-      ) : (
-        <>
-          <p>Pick any card. You only get one pick, so choose wisely! 🎄</p>
-          <div className="grid">
-            {Array.from({ length: Math.max(data.cardsLeft, 1) }, (_, i) => (
-              <button key={i} className="card-back" disabled={busy} onClick={pick} aria-label={`Card ${i + 1}`}>🎁</button>
+      <h1 style={{ marginTop: 24 }}>Hi {data.me}, pick a tag.</h1>
+      <p className="lead">One of these has your manito or manita. You only get one pick.</p>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      <div className="lines" style={{ marginTop: 44 }}>
+        {lines.map((line, li) => (
+          <div className="line" key={li}>
+            {line.map((i) => (
+              <button key={i} className="tag" disabled={busy} onClick={pick} aria-label={`Open tag ${i + 1}`}>
+                <span className="tag-body"><Parol /></span>
+              </button>
             ))}
           </div>
-        </>
-      )}
+        ))}
+      </div>
     </>
   );
 }

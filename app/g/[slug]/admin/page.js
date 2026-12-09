@@ -14,6 +14,7 @@ export default function AdminPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const load = () => fetch(api, { cache: 'no-store' }).then((r) => r.json()).then(setData);
   useEffect(() => { load(); setLink(`${window.location.origin}/g/${slug}`); }, []);
@@ -29,93 +30,121 @@ export default function AdminPage() {
     return out;
   }
 
+  async function copy() {
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  }
+
   if (!data) return <p className="muted">Loading…</p>;
-  if (data.error && !data.group) return <><h1>Group not found</h1><p className="sub">Check the link.</p></>;
+  if (!data.group) return <><h1>Group not found</h1><p className="lead">Check the link.</p></>;
 
   if (data.needLogin) {
     return (
       <>
-        <h1>Organizer login</h1>
-        <p className="sub">{data.group}</p>
-        <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: 'login', password })) load(); }}>
-          <label>Organizer password</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {error && <div className="msg err">{error}</div>}
-          <button disabled={busy}>Log in</button>
+        <h1>{data.group}</h1>
+        <p className="lead">Enter the organizer password to manage this group.</p>
+        <form className="sheet" onSubmit={async (e) => { e.preventDefault(); if (await post({ action: 'login', password })) load(); }}>
+          <div className="field">
+            <label htmlFor="apw">Organizer password</label>
+            <input id="apw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+          </div>
+          {error && <div className="notice error" role="alert">{error}</div>}
+          <button className="btn block" disabled={busy}>Log in</button>
         </form>
       </>
     );
   }
 
-  const pickedCount = data.members.filter((m) => m.picked).length;
+  const total = data.members.length;
+  const picked = data.members.filter((m) => m.picked).length;
 
   return (
     <>
       <div className="row">
-        <h1>{data.group}</h1>
-        <button className="link" onClick={async () => { await post({ action: 'logout' }); load(); }}>Log out</button>
+        <p className="muted" style={{ margin: 0 }}>Organizer</p>
+        <button className="textlink" onClick={async () => { await post({ action: 'logout' }); load(); }}>Log out</button>
       </div>
-      <p className="sub">Organizer page. You can see who has picked, but not who got whom.</p>
+      <h1 style={{ marginTop: 24 }}>{data.group}</h1>
+      <p className="lead">You can see who has picked, but not who got whom.</p>
 
-      <div className="msg">
-        <strong>Link for members:</strong><br />
-        <code>{link}</code>{' '}
-        <button className="small" onClick={() => navigator.clipboard.writeText(link)}>Copy</button>
+      <div className="share">
+        <span title={link}>{link}</span>
+        <button className="btn small" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
+      <p className="muted" style={{ marginTop: 8 }}>Send this link to everyone in the group.</p>
 
-      {error && <div className="msg err">{error}</div>}
+      {error && <div className="notice error" role="alert">{error}</div>}
 
       {created && (
-        <div className="msg">
-          <strong>Send these to each person. They're only shown once:</strong>
-          <table><tbody>
+        <div className="sheet section">
+          <h2>Passwords to send</h2>
+          <p className="muted">These are shown only once. Send each person theirs.</p>
+          <ul className="creds">
             {created.map((c) => (
-              <tr key={c.name}><td>{c.name}</td><td>{c.error ? <span className="muted">{c.error}</span> : <code>{c.password}</code>}</td></tr>
+              <li key={c.name}><span>{c.name}</span>{c.error ? <span className="muted">{c.error}</span> : <code>{c.password}</code>}</li>
             ))}
-          </tbody></table>
-          <button className="small secondary" style={{ marginTop: 10 }} onClick={() => setCreated(null)}>Done, hide this</button>
+          </ul>
+          <button className="btn ghost small" onClick={() => setCreated(null)}>Hide passwords</button>
         </div>
       )}
 
-      <h2>Members ({pickedCount}/{data.members.length} picked)</h2>
-      {data.members.length === 0 ? <p className="muted">No members yet. Add them below.</p> : (
-        <table>
-          <tbody>
+      <section className="section">
+        <div className="row">
+          <h2>People</h2>
+          <span className="muted">{picked} of {total} picked</span>
+        </div>
+        <div className="progress" aria-hidden="true"><div style={{ width: total ? `${(picked / total) * 100}%` : 0 }} /></div>
+        {total === 0 ? (
+          <p className="muted" style={{ marginTop: 16 }}>No one yet. Add people below.</p>
+        ) : (
+          <ul className="people">
             {data.members.map((m) => (
-              <tr key={m.id}>
-                <td>{m.name}</td>
-                <td>{m.picked ? <span className="tag done">Picked ✓</span> : <span className="tag">Not yet</span>}</td>
-                <td style={{ textAlign: 'right' }}>
-                  <button className="small secondary" disabled={busy} onClick={() => post({ action: 'resetPassword', id: m.id })}>New password</button>
-                  {!data.started && <button className="small" disabled={busy} onClick={() => post({ action: 'remove', id: m.id })}>Remove</button>}
-                </td>
-              </tr>
+              <li key={m.id}>
+                <span className={`dot ${m.picked ? 'done' : ''}`} aria-hidden="true" />
+                <span className="who">{m.name}</span>
+                <span className="status">{m.picked ? 'Picked' : 'Waiting'}</span>
+                <button className="textlink" disabled={busy} onClick={() => post({ action: 'resetPassword', id: m.id })}>New password</button>
+                {!data.started && (
+                  <button className="textlink" disabled={busy} onClick={() => post({ action: 'remove', id: m.id })}>Remove</button>
+                )}
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
+          </ul>
+        )}
+      </section>
 
       {!data.started ? (
-        <>
-          <h2>Add members</h2>
-          <p className="muted">One per line. Add a password after a comma, like <code>Juan, juan123</code>. Lines without one get the default password below, or a random one if that's empty.</p>
-          <textarea value={lines} onChange={(e) => setLines(e.target.value)} placeholder={'Juan, juan123\nMaria\nPedro'} />
-          <label>Default password (optional)</label>
-          <input value={defaultPassword} onChange={(e) => setDefaultPassword(e.target.value)} placeholder="e.g. merryxmas" />
-          <button disabled={busy || !lines.trim()} onClick={async () => { if (await post({ action: 'add', lines, defaultPassword })) setLines(''); }}>
-            Add members
+        <section className="sheet section">
+          <h2>Add people</h2>
+          <p className="muted">One name per line. To give someone their own password, add it after a comma.</p>
+          <div className="field">
+            <label htmlFor="lines" className="sr-only">Names</label>
+            <textarea id="lines" value={lines} onChange={(e) => setLines(e.target.value)} placeholder={'Juan, juan123\nMaria\nPedro'} />
+          </div>
+          <div className="field">
+            <label htmlFor="dpw">Password for everyone else</label>
+            <input id="dpw" value={defaultPassword} onChange={(e) => setDefaultPassword(e.target.value)} placeholder="Leave empty to make one for each person" />
+          </div>
+          <button className="btn block" disabled={busy || !lines.trim()}
+            onClick={async () => { if (await post({ action: 'add', lines, defaultPassword })) setLines(''); }}>
+            Add people
           </button>
-          <p className="muted">Add everyone before sharing the link. Once someone picks, the list is locked.</p>
-        </>
+          <p className="hint muted" style={{ marginTop: 12, marginBottom: 0 }}>Add everyone before sharing the link. The list locks after the first pick.</p>
+        </section>
       ) : (
-        <>
+        <section className="sheet section">
           <h2>Start over</h2>
-          <p className="muted">The list is locked because picking has started. Resetting clears every pick so you can change members and everyone picks again.</p>
-          <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Type RESET to confirm" />
-          <button className="secondary" disabled={busy || confirm !== 'RESET'} onClick={async () => { if (await post({ action: 'resetPicks', confirm })) setConfirm(''); }}>
-            Reset all picks
+          <p className="muted">The list is locked because picking has started. Starting over clears every pick so you can change the list, and everyone picks again.</p>
+          <div className="field">
+            <label htmlFor="confirm">Type RESET to confirm</label>
+            <input id="confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
+          </div>
+          <button className="btn red" disabled={busy || confirm !== 'RESET'}
+            onClick={async () => { if (await post({ action: 'resetPicks', confirm })) setConfirm(''); }}>
+            Clear all picks
           </button>
-        </>
+        </section>
       )}
     </>
   );
