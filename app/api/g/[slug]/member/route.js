@@ -5,6 +5,7 @@ import { locationFrom } from '@/lib/geo';
 
 export const dynamic = 'force-dynamic';
 const json = (data, status = 200) => Response.json(data, { status });
+const WISHLIST_MAX = 500;
 
 // Cookie value is "slug:memberId" and signed, so a login only works in its own group.
 const memberCookie = (slug) => `m_${slug}`;
@@ -29,6 +30,10 @@ export async function GET(_req, { params }) {
     me: me.name,
     receiver: receiver?.name ?? null,
     pickedAt: me.pickedAt ?? null,
+    // Your own wishlist, and the wishlist of the person you drew. Nobody else sees either.
+    myWishlist: me.wishlist ?? '',
+    receiverWishlist: receiver ? (receiver.wishlist ?? '') : null,
+    receiverWishlistAt: receiver?.wishlistAt ?? null,
     cardsLeft: receiver ? 0 : candidatesFor(group, me.id).length,
   });
 }
@@ -58,6 +63,24 @@ export async function POST(req, { params }) {
   if (body.action === 'logout') {
     await clearCookie(memberCookie(slug));
     return json({ ok: true });
+  }
+
+  if (body.action === 'wishlist') {
+    const id = await currentMemberId(slug);
+    if (!id) return json({ error: 'Please log in again.' }, 401);
+    const text = String(body.text ?? '').replace(/\r\n/g, '\n').trim().slice(0, WISHLIST_MAX);
+    try {
+      await updateGroup(slug, (group) => {
+        const me = group.members.find((x) => x.id === id);
+        if (!me) throw new Error('Please log in again.');
+        me.wishlist = text;
+        me.wishlistAt = new Date().toISOString();
+        group.lastActivityAt = me.wishlistAt;
+      });
+      return json({ ok: true, myWishlist: text });
+    } catch (e) {
+      return json({ error: e.message }, 400);
+    }
   }
 
   if (body.action === 'pick') {

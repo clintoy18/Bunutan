@@ -221,3 +221,11 @@ button { font: inherit; cursor: pointer; }
   .places li { grid-template-columns: 1fr 60px 28px; }
 }
 body:has(.wide) .site-header { max-width: 1008px; }
+
+/* ---------- Wishlist ---------- */
+.wish { border-color: var(--gold); }
+.wish-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.1rem; margin: 8px 0 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .appear-late { animation: appear .5s var(--ease) 1.3s both; }
+}
+@keyframes appear { from { opacity: 0; transform: translateY(16px); } }

@@ -19,6 +19,10 @@ Built with Next.js (React) and Upstash Redis.
   who has picked, last login time, approximate city/country, and the top places. Pairings are
   never shown. You can delete a group from here.
 
+Wishlists: after logging in, each member can write a wishlist (up to 500 characters, a few words
+or a description) and change it any time. Only the person who drew them sees it, under the
+revealed tag. Organizers and the super admin never see wishlists.
+
 The draw rules: you never get yourself, no two people get the same person, and the last
 person is never left with only themselves.
 
@@ -57,6 +61,7 @@ app/g/[slug]/page.js            member login + cards + reveal
 app/g/[slug]/admin/page.js      organizer page
 app/super/page.js               super admin page
 app/api/super/route.js          super admin data (all groups, usage, locations)
+components/Wishlist.js          wishlist editor and the drawn person's wishlist
 lib/geo.js                      approximate location from Vercel headers
 app/api/groups/route.js         create group
 app/api/g/[slug]/member/route.js  member login / pick

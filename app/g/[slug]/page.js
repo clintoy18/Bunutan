@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Parol from '@/components/Parol';
+import { MyWishlist, TheirWishlist } from '@/components/Wishlist';
 
 const PER_LINE = 5;
 
@@ -102,6 +103,8 @@ export default function MemberPage() {
         <p className="muted center" style={{ marginTop: 28 }}>
           Keep it secret. You can come back anytime to see it again.
         </p>
+        <TheirWishlist name={data.receiver} text={data.receiverWishlist} updatedAt={data.receiverWishlistAt} late={justPicked} />
+        <MyWishlist api={api} initial={data.myWishlist} />
       </>
     );
   }
@@ -131,6 +134,7 @@ export default function MemberPage() {
           </div>
         ))}
       </div>
+      <MyWishlist api={api} initial={data.myWishlist} />
     </>
   );
 }
