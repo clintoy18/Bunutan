@@ -54,6 +54,7 @@ export default function Home() {
           <li><div><strong>Add everyone</strong><span>Paste the names. Each person gets a password to log in with.</span></div></li>
           <li><div><strong>Share one link</strong><span>Each person logs in and opens a tag. Their pick is saved and can't be changed.</span></div></li>
         </ol>
+        <p className="privacy">To keep the app safe, Bunutan records when people log in and their approximate city, based on their network. It never records exact locations.</p>
       </section>
     </>
   );

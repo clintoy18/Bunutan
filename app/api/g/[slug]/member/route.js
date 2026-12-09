@@ -1,6 +1,7 @@
 import { getGroup, updateGroup } from '@/lib/store';
 import { verifyPassword, setCookie, getCookie, clearCookie } from '@/lib/auth';
 import { candidatesFor, pick } from '@/lib/draw';
+import { locationFrom } from '@/lib/geo';
 
 export const dynamic = 'force-dynamic';
 const json = (data, status = 200) => Response.json(data, { status });
@@ -43,6 +44,13 @@ export async function POST(req, { params }) {
     if (!m || !verifyPassword(String(body.password || ''), m.passHash)) {
       return json({ error: 'Wrong name or password.' }, 401);
     }
+    const now = new Date().toISOString();
+    const where = locationFrom(req);
+    await updateGroup(slug, (g) => {
+      const x = g.members.find((y) => y.id === m.id);
+      if (x) { x.lastLoginAt = now; x.lastLocation = where; x.loginCount = (x.loginCount || 0) + 1; }
+      g.lastActivityAt = now;
+    });
     await setCookie(memberCookie(slug), `${slug}:${m.id}`);
     return json({ ok: true });
   }
@@ -56,7 +64,14 @@ export async function POST(req, { params }) {
     const id = await currentMemberId(slug);
     if (!id) return json({ error: 'Please log in again.' }, 401);
     try {
-      const receiver = await updateGroup(slug, (group) => pick(group, id));
+      const where = locationFrom(req);
+      const receiver = await updateGroup(slug, (group) => {
+        const r = pick(group, id);
+        const me = group.members.find((x) => x.id === id);
+        if (me && !me.pickedFrom) me.pickedFrom = where;
+        group.lastActivityAt = new Date().toISOString();
+        return r;
+      });
       return json({ receiver });
     } catch (e) {
       return json({ error: e.message }, 400);

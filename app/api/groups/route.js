@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createGroup } from '@/lib/store';
 import { hashPassword, setCookie } from '@/lib/auth';
+import { locationFrom } from '@/lib/geo';
 
 export const dynamic = 'force-dynamic';
 const json = (data, status = 200) => Response.json(data, { status });
@@ -19,7 +20,8 @@ export async function POST(req) {
   for (let i = 0; i < 5; i++) {
     const slug = `${slugify(name)}-${crypto.randomBytes(3).toString('hex')}`;
     const ok = await createGroup({
-      slug, name, adminHash: hashPassword(password), createdAt: new Date().toISOString(), members: [],
+      slug, name, adminHash: hashPassword(password), members: [],
+      createdAt: new Date().toISOString(), createdFrom: locationFrom(req), lastActivityAt: new Date().toISOString(),
     });
     if (ok) {
       await setCookie(`a_${slug}`, slug);

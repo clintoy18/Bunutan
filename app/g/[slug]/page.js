@@ -73,6 +73,7 @@ export default function MemberPage() {
             </div>
             {error && <div className="notice error" role="alert">{error}</div>}
             <button className="btn block" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+            <p className="privacy" style={{ marginBottom: 0 }}>Logging in records the time and your approximate city, based on your network.</p>
           </form>
         )}
       </>

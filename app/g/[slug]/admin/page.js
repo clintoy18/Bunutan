@@ -58,6 +58,7 @@ export default function AdminPage() {
 
   const total = data.members.length;
   const picked = data.members.filter((m) => m.picked).length;
+  const allPicked = total > 0 && picked === total;
 
   return (
     <>
@@ -105,7 +106,7 @@ export default function AdminPage() {
                 <span className="who">{m.name}</span>
                 <span className="status">{m.picked ? 'Picked' : 'Waiting'}</span>
                 <button className="textlink" disabled={busy} onClick={() => post({ action: 'resetPassword', id: m.id })}>New password</button>
-                {!data.started && (
+                {m.canRemove && (
                   <button className="textlink" disabled={busy} onClick={() => post({ action: 'remove', id: m.id })}>Remove</button>
                 )}
               </li>
@@ -114,28 +115,33 @@ export default function AdminPage() {
         )}
       </section>
 
-      {!data.started ? (
-        <section className="sheet section">
-          <h2>Add people</h2>
-          <p className="muted">One name per line. To give someone their own password, add it after a comma.</p>
-          <div className="field">
-            <label htmlFor="lines" className="sr-only">Names</label>
-            <textarea id="lines" value={lines} onChange={(e) => setLines(e.target.value)} placeholder={'Juan, juan123\nMaria\nPedro'} />
-          </div>
-          <div className="field">
-            <label htmlFor="dpw">Password for everyone else</label>
-            <input id="dpw" value={defaultPassword} onChange={(e) => setDefaultPassword(e.target.value)} placeholder="Leave empty to make one for each person" />
-          </div>
-          <button className="btn block" disabled={busy || !lines.trim()}
-            onClick={async () => { if (await post({ action: 'add', lines, defaultPassword })) setLines(''); }}>
-            Add people
-          </button>
-          <p className="hint muted" style={{ marginTop: 12, marginBottom: 0 }}>Add everyone before sharing the link. The list locks after the first pick.</p>
-        </section>
-      ) : (
+      <section className="sheet section">
+        <h2>Add people</h2>
+        <p className="muted">
+          One name per line. To give someone their own password, add it after a comma.
+          {data.started && ' Picking has started, but people you add now can still pick. Nobody\'s pick changes.'}
+        </p>
+        <div className="field">
+          <label htmlFor="lines" className="sr-only">Names</label>
+          <textarea id="lines" value={lines} onChange={(e) => setLines(e.target.value)} placeholder={'Juan, juan123\nMaria\nPedro'} />
+        </div>
+        <div className="field">
+          <label htmlFor="dpw">Password for everyone else</label>
+          <input id="dpw" value={defaultPassword} onChange={(e) => setDefaultPassword(e.target.value)} placeholder="Leave empty to make one for each person" />
+        </div>
+        <button className="btn block" disabled={busy || !lines.trim()}
+          onClick={async () => { if (await post({ action: 'add', lines, defaultPassword })) setLines(''); }}>
+          Add people
+        </button>
+        {data.started && allPicked && (
+          <p className="hint muted" style={{ marginTop: 12, marginBottom: 0 }}>Everyone has picked, so add at least two people at once. They'll draw each other.</p>
+        )}
+      </section>
+
+      {data.started && (
         <section className="sheet section">
           <h2>Start over</h2>
-          <p className="muted">The list is locked because picking has started. Starting over clears every pick so you can change the list, and everyone picks again.</p>
+          <p className="muted">Clears every pick so everyone draws again. Use this only if something went wrong.</p>
           <div className="field">
             <label htmlFor="confirm">Type RESET to confirm</label>
             <input id="confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />

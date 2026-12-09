@@ -15,8 +15,19 @@ Built with Next.js (React) and Upstash Redis.
   set a default password, see who has picked, give someone a new password, reset all picks.
 - `/g/<group>` : the link you share. Members pick their name, enter their password, open a card.
 
+- `/super` : super admin (only if `SUPER_ADMIN_PASSWORD` is set). Every group, its people,
+  who has picked, last login time, approximate city/country, and the top places. Pairings are
+  never shown. You can delete a group from here.
+
 The draw rules: you never get yourself, no two people get the same person, and the last
-person is never left with only themselves. The member list locks once the first pick is made.
+person is never left with only themselves.
+
+Organizers can add people at any time without changing anyone's pick. The one exception: if
+everyone has already picked, add at least two people at once so they can draw each other.
+People can only be removed while no pick involves them.
+
+Locations come from Vercel's IP geolocation headers (city and country only). IP addresses are
+not stored. A notice on the home page and login form tells people this is recorded.
 
 ## Run locally
 
@@ -34,7 +45,8 @@ cleared when the server restarts, which is fine for trying it out.
 2. In the Vercel project go to **Storage → Marketplace → Upstash (Redis)**, create a free
    database and connect it to the project. This sets the Redis env vars for you.
 3. Under **Settings → Environment Variables** add `SESSION_SECRET` with a long random string
-   (for example the output of `openssl rand -hex 32`).
+   (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), and
+   `SUPER_ADMIN_PASSWORD` if you want the super admin page.
 4. Redeploy.
 
 ## Files
@@ -43,6 +55,9 @@ cleared when the server restarts, which is fine for trying it out.
 app/page.js                     create-a-group page
 app/g/[slug]/page.js            member login + cards + reveal
 app/g/[slug]/admin/page.js      organizer page
+app/super/page.js               super admin page
+app/api/super/route.js          super admin data (all groups, usage, locations)
+lib/geo.js                      approximate location from Vercel headers
 app/api/groups/route.js         create group
 app/api/g/[slug]/member/route.js  member login / pick
 app/api/g/[slug]/admin/route.js   organizer actions
